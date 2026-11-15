@@ -41,6 +41,40 @@ Validado com links reais da PUC ([`../prototipos/classificador-elementos/`](../p
 > extensão; o modelo (~100 MB) baixa do HF na 1ª consulta. Sem isso, fica no TF-IDF — nada quebra.
 > **Confirmado funcionando no Chrome.** Para a loja, versione os arquivos de `vendor/` (lojas não aceitam código remoto).
 
+## Distribuição e binários (os três níveis)
+
+A extensão **degrada com elegância**: funciona só com o código e melhora conforme os binários
+(regeneráveis, por isso fora do Git) estiverem presentes.
+
+| Nível | O que está presente | Ranqueador | Acerto (topo‑1 / top‑3) |
+|---|---|---|---|
+| 1 | só o código do repo | TF-IDF char-ngram ([`tfidf.js`](tfidf.js)) | 56% / 68% |
+| 2 | + `sh vendor/baixar.sh` (~22 MB) | MiniLM multilíngue (baixa do HF na 1ª consulta) | 68% / 84% |
+| 3 | + modelo fine-tunado vendorado (~113 MB) | encoder adaptado ao domínio PUC | testar no Chrome |
+
+Cai de nível sozinha se faltar o de cima; o [`offscreen.js`](offscreen.js) loga qual modelo
+carregou (`[REIA] modelo neural: …`) no console do documento offscreen.
+
+**Como cada público obtém os binários:**
+
+- **Desenvolvedores** (clonam para mexer) regeneram localmente — nível 2 com `sh vendor/baixar.sh`;
+  nível 3 seguindo o deploy em
+  [`../prototipos/classificador-elementos/README.md`](../prototipos/classificador-elementos/README.md)
+  (`exportar_onnx.py` → copiar para `vendor/modelo/reia-finetunado/`, renomeando o `.onnx` quantizado).
+- **Usuários / demo** (só vão **usar**) recebem a pasta `extension/` **já empacotada** — um `.zip`
+  ou um Release — e fazem só "Carregar sem compactação". Os binários vão dentro; nada se instala à parte.
+
+**Por que não estão no Git:** `vendor/*.js|*.wasm` e `vendor/modelo/` são `gitignored` (regeneráveis),
+e o `.onnx` custom tem ~113 MB — acima do limite de **100 MB/arquivo** do GitHub (precisaria de Git LFS).
+
+**Montar o `.zip` distribuível** (inclui o que estiver em `vendor/` na hora — para um pacote leve,
+deixe o nível 2 baixar o modelo sozinho e não vendorize o custom):
+
+```bash
+# na raiz do repo, com os binários já em extension/vendor/
+zip -r dor-extension.zip extension -x '*/.DS_Store' '*/node_modules/*'
+```
+
 ## As duas redes neurais
 
 ### 1. Classificador de tópicos — `models/intent.json`
