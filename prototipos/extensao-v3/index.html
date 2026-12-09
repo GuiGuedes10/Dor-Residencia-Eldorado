@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dør — Modelo Funcional</title>
+<meta name="claude:search" content="Modelo funcional interativo da extensão de navegador Dør, de acessibilidade digital. Uma sobreposição flutuante roda sobre um portal universitário fictício e demonstra a jornada do usuário em seis fases: ampliar texto e contraste, personalizar a leitura, achar links por voz com um halo que guia o mouse, resumir e ler a página em voz alta, guiar o preenchimento de formulários passo a passo e salvar as preferências. Protótipo, demo de acessibilidade, assistive navigation overlay.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* ============================================================
+     Dør — modelo funcional. Mundo visual único (não segue o tema
+     do sistema): o tema do PORTAL é um recurso que o usuário controla
+     (fase Acesso), então as cores são explícitas por tokens.
+     Layout: portal rolável à esquerda + painel Dør fixo à direita.
+     ============================================================ */
+  :root {
+    /* Portal — claro (institucional) */
+    --bg: #eef1f6;
+    --surface: #ffffff;
+    --surface-2: #f6f8fb;
+    --ink: #16222e;
+    --ink-soft: #4a5b6b;
+    --line: #d8e0ea;
+    --brand: #123a5e;        /* azul acadêmico (fictício) */
+    --brand-2: #1f6f8b;
+    --accent: #b8742a;       /* âmbar institucional p/ destaques do portal */
+    --focus: #1f6f8b;
+
+    /* Dør — painel (identidade escura da extensão) */
+    --dor-bg: #0d0f16;
+    --dor-surface: #171a24;
+    --dor-surface-2: #1f2330;
+    --dor-ink: #f4f7fb;
+    --dor-ink-soft: #aeb9c8;
+    --dor-line: rgba(255,255,255,.10);
+    --dor-accent: #8fd0ff;
+
+    /* Fases da jornada (paleta definitiva do projeto) */
+    --ph-access: #566579;
+    --ph-perception: #99494d;
+    --ph-discovery: #9d671c;
+    --ph-content: #086d9e;
+    --ph-execution: #176f63;
+    --ph-autonomy: #6932ba;
+
+    /* Halo (pistas redundantes: cor + tamanho + contorno) */
+    --halo-red: #d32f2f;
+    --halo-amber: #f5b718;
+    --halo-blue: #256deb;
+
+    /* Rótulos honestos */
+    --real: #37b24d;    /* 🟢 real */
+    --planned: #e8a13a; /* 🟠 planejado */
+    --mock: #8aa0b4;    /* ⚪ mock */
+
+    --font-display: "Spectral", Georgia, "Times New Roman", serif;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-readable: "Atkinson Hyperlegible", var(--font-body);
+
+    --ptext: 1;         /* escala de texto do portal (fase Acesso) */
+    --pspace: 1;        /* espaçamento do texto (fase Percepção) */
+    --radius: 14px;
+    --shadow: 0 10px 34px rgba(13,22,35,.14);
+    color-scheme: light;
+  }
+
+  /* Portal escuro — recurso controlado pelo usuário (fase Acesso) */
+  #portal[data-ptheme="dark"] {
+    --bg: #0f1620; --surface: #161f2b; --surface-2: #1c2836;
+    --ink: #eef3f9; --ink-soft: #a9b8c7; --line: #2a3848;
+    --brand: #8ec5e6; --brand-2: #7fd4c6; --accent: #e7a65a; --focus: #8ec5e6;
+    color-scheme: dark;
+  }
+  /* Alto contraste — recurso controlado pelo usuário (fase Acesso) */
+  #portal[data-contrast="high"] {
+    --bg: #ffffff; --surface: #ffffff; --surface-2: #ffffff;
+    --ink: #000000; --ink-soft: #111111; --line: #000000;
+    --brand: #00308f; --brand-2: #00308f; --accent: #8a3b00; --focus: #00308f;
+    --shadow: none;
+  }
+  #portal[data-contrast="high"][data-ptheme="dark"] {
+    --bg: #000000; --surface: #000000; --surface-2: #000000;
+    --ink: #ffffff; --ink-soft: #ffffff; --line: #ffffff;
+    --brand: #8ec5ff; --brand-2: #7fe3d3; --accent: #ffcf8a; --focus: #ffffff;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font-body);
+    background: #0b0d12;           /* moldura fora do portal */
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+  /* ---------------- PORTAL (site hospedeiro simulado) ---------------- */
+  #portal {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: calc(16px * var(--ptext));
+    padding-right: 0;
+    transition: background .25s, color .25s;
+  }
+  #portal.readable { font-family: var(--font-readable); }
+  #portal.spacing { --pspace: 1.5; }
+  #portal p, #portal li { line-height: calc(1.55 * var(--pspace)); letter-spacing: calc((var(--pspace) - 1) * .4px); }
+  #portal a { color: var(--brand-2); }
+  #portal[data-ptheme="dark"] a { color: var(--brand); }
+
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+
+  .demo-ribbon {
+    background: repeating-linear-gradient(45deg, #2a2f3a, #2a2f3a 12px, #343a46 12px, #343a46 24px);
+    color: #e8eef6; font-size: 13px; text-align: center; padding: 6px 12px; letter-spacing: .3px;
+  }
+  .demo-ribbon b { color: #ffd98a; }
+
+  .util { background: var(--brand); color: #fff; font-size: .82em; }
+  #portal[data-ptheme="dark"] .util { background: #0b1118; }
+  .util .wrap { display: flex; gap: 18px; align-items: center; justify-content: flex-end; padding-top: 7px; padding-bottom: 7px; }
+  .util a { color: #dfeaf5 !important; text-decoration: none; }
+  .util a:hover { text-decoration: underline; }
+  .util .brandname { margin-right: auto; font-weight: 600; letter-spacing: .4px; }
+
+  header.masthead { background: var(--surface); border-bottom: 1px solid var(--line); position: relative; }
+  .masthead .wrap { display: flex; align-items: center; gap: 18px; padding-top: 16px; padding-bottom: 16px; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
+  .logo .mark { width: 40px; height: 40px; flex: 0 0 40px; }
+  .logo .name { font-family: var(--font-display); font-weight: 700; font-size: 1.5em; line-height: 1; color: var(--brand); }
+  #portal[data-ptheme="dark"] .logo .name { color: var(--brand); }
+  .logo .sub { display: block; font-family: var(--font-body); font-weight: 500; font-size: .5em; letter-spacing: 2px; color: var(--ink-soft); text-transform: uppercase; }
+  .portal-search { margin-left: auto; display: flex; border: 1.5px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface-2); }
+  .portal-search input { border: 0; background: transparent; padding: 10px 14px; font: inherit; color: var(--ink); width: 190px; max-width: 42vw; }
+  .portal-search input:focus { outline: none; }
+  .portal-search button { border: 0; background: var(--brand); color: #fff; padding: 0 16px; cursor: pointer; font-size: 1.1em; }
+
+  nav.mainnav { background: var(--brand); }
+  #portal[data-ptheme="dark"] nav.mainnav { background: #0b1118; }
+  #portal[data-contrast="high"] nav.mainnav { background: var(--brand); }
+  nav.mainnav .wrap { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 20px; }
+  nav.mainnav a { color: #eaf2fb; text-decoration: none; padding: 13px 15px; font-weight: 500; border-bottom: 3px solid transparent; }
+  nav.mainnav a:hover { background: rgba(255,255,255,.12); border-bottom-color: var(--accent); }
+
+  .hero { position: relative; color: #fff; overflow: hidden; background: linear-gradient(120deg, #123a5e 0%, #1f6f8b 60%, #2b8aa6 100%); }
+  #portal[data-ptheme="dark"] .hero { background: linear-gradient(120deg, #0a2740 0%, #124b5e 70%); }
+  #portal[data-contrast="high"] .hero { background: #00308f; }
+  .hero .wrap { padding: 54px 20px; max-width: 1060px; }
+  .hero .eyebrow { text-transform: uppercase; letter-spacing: 3px; font-size: .78em; opacity: .9; margin: 0 0 10px; }
+  .hero h1 { font-family: var(--font-display); font-weight: 700; font-size: 2.9em; line-height: 1.05; margin: 0 0 14px; max-width: 16ch; text-wrap: balance; }
+  .hero p { font-size: 1.12em; line-height: 1.5; max-width: 54ch; margin: 0 0 22px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 9px; border: 0; cursor: pointer;
+    background: var(--accent); color: #231200; font-weight: 700; font-size: 1.02em;
+    padding: 14px 22px; border-radius: 999px; text-decoration: none; min-height: 50px;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn.ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
+
+  section.block { padding: 44px 0; }
+  section.block > .wrap > h2 { font-family: var(--font-display); color: var(--brand); font-size: 1.9em; margin: 0 0 6px; text-wrap: balance; }
+  #portal[data-ptheme="dark"] section.block > .wrap > h2 { color: var(--brand); }
+  section.block > .wrap > .lead { color: var(--ink-soft); font-size: 1.05em; margin: 0 0 24px; max-width: 60ch; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; text-decoration: none; color: var(--ink); display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow); transition: transform .14s, box-shadow .14s; }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 16px 40px rgba(13,22,35,.2); }
+  .card .ico { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-size: 1.25em; }
+  .card h3 { margin: 4px 0 0; font-size: 1.16em; font-family: var(--font-display); font-weight: 600; }
+  .card p { margin: 0; color: var(--ink-soft); font-size: .95em; line-height: 1.45; }
+
+  .news { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .news article h3 { font-family: var(--font-display); font-size: 1.28em; margin: 0 0 6px; color: var(--ink); }
+  .news article .date { color: var(--brand-2); font-weight: 600; font-size: .82em; text-transform: uppercase; letter-spacing: 1px; }
+  .news article p { margin: 8px 0 0; color: var(--ink-soft); }
+
+  .quicklinks { display: flex; flex-wrap: wrap; gap: 10px; }
+  .quicklinks a { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 11px 18px; text-decoration: none; color: var(--ink); font-weight: 500; }
+  .quicklinks a:hover { border-color: var(--brand-2); color: var(--brand-2); }
+
+  /* Formulário (fase Execução) */
+  #inscricao { background: var(--surface-2); }
+  .formcard { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 26px; box-shadow: var(--shadow); max-width: 640px; }
+  .field { margin: 0 0 18px; }
+  .field label { display: block; font-weight: 600; margin: 0 0 6px; }
+  .field label .req { color: #c0392b; }
+  .field input, .field select {
+    width: 100%; font: inherit; padding: 13px 14px; border-radius: 11px;
+    border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); min-height: 50px;
+  }
+  .field .help { font-size: .86em; color: var(--ink-soft); margin: 6px 0 0; }
+  .field.dor-step { outline: 4px solid var(--ph-execution); outline-offset: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ph-execution) 10%, var(--surface)); }
+  .check { display: flex; gap: 11px; align-items: flex-start; }
+  .check input { width: 22px; height: 22px; min-height: 0; margin-top: 2px; }
+
+  footer.portal-foot { background: #0b1420; color: #c6d3e0; }
+  #portal[data-contrast="high"] footer.portal-foot { background: #000; color: #fff; }
+  footer.portal-foot .wrap { padding: 36px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 24px; }
+  footer.portal-foot h4 { margin: 0 0 12px; font-size: 1.02em; color: #fff; }
+  footer.portal-foot a { color: #b7c6d6; text-decoration: none; display: block; padding: 4px 0; }
+  footer.portal-foot a:hover { color: #fff; text-decoration: underline; }
+
+  /* Banner de cookies e popup (ruído visual — fase Percepção os remove) */
+  .cookie {
+    position: sticky; bottom: 0; z-index: 30; background: #10151d; color: #e6edf5;
+    border-top: 2px solid var(--accent); padding: 14px 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  }
+  .cookie p { margin: 0; flex: 1 1 320px; font-size: .92em; }
+  .cookie .btn { padding: 9px 16px; min-height: 42px; font-size: .9em; }
+  .cookie .btn.sec { background: transparent; color: #cfe0f0; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.4); }
+  .promo {
+    position: fixed; left: 18px; bottom: 18px; z-index: 40; width: 300px; max-width: 72vw;
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--accent);
+    border-radius: 12px; padding: 16px 16px 16px 18px; box-shadow: 0 14px 40px rgba(0,0,0,.3);
+  }
+  .promo h4 { margin: 0 0 6px; font-family: var(--font-display); }
+  .promo p { margin: 0 0 10px; font-size: .9em; color: var(--ink-soft); }
+  .promo .x { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; font-size: 1.2em; cursor: pointer; color: var(--ink-soft); }
+
+  /* Recursos que o Dør aplica no portal */
+  #portal.dor-nonoise .noise { display: none !important; }
+  #portal.dor-highlight a, #portal.dor-highlight button:not(.x) {
+    outline: 3px solid var(--ph-discovery) !important; outline-offset: 2px; border-radius: 6px;
+    background-color: color-mix(in srgb, var(--ph-discovery) 14%, transparent);
+  }
+  .dor-read-active { background: color-mix(in srgb, var(--ph-content) 26%, transparent) !important; border-radius: 4px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ph-content) 26%, transparent); }
+  .dor-arrived { animation: dorFlash 1.1s ease; }
+  @keyframes dorFlash { 0%,100% { box-shadow: 0 0 0 0 transparent; } 30% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--halo-blue) 55%, transparent); } }
+
+  /* ====================== SOBREPOSIÇÃO DØR ====================== */
+  #dor-fab {
+    position: fixed; right: 22px; bottom: 22px; z-index: 2147483000;
+    width: 66px; height: 66px; border-radius: 50%; border: 0; cursor: pointer;
+    background: var(--dor-bg); color: #fff; font-size: 27px; box-shadow: 0 6px 20px rgba(0,0,0,.5);
+    display: grid; place-items: center; transition: transform .15s, box-shadow .15s;
+  }
+  #dor-fab:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,.6); }
+  #dor-fab .ring { position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 0 3px var(--dor-accent); opacity: 0; }
+  #dor-fab[aria-expanded="true"] .ring { opacity: .9; }
+
+  #dor-panel {
+    position: fixed; top: 0; right: 0; height: 100%; width: min(410px, 96vw); z-index: 2147483001;
+    background: var(--dor-bg); color: var(--dor-ink); box-shadow: -14px 0 44px rgba(0,0,0,.5);
+    display: flex; flex-direction: column; transform: translateX(104%); transition: transform .28s ease;
+    border-left: 1px solid var(--dor-line); font-size: 15px;
+  }
+  #dor-panel.open { transform: translateX(0); }
+  #dor-panel * { box-sizing: border-box; }
+  .dor-head { padding: 16px 16px 12px; border-bottom: 1px solid var(--dor-line); }
+  .dor-head .top { display: flex; align-items: center; gap: 10px; }
+  .dor-word { font-family: var(--font-display); font-weight: 700; font-size: 25px; letter-spacing: .5px; }
+  .dor-word .o { color: var(--dor-accent); }
+  .dor-tag { font-size: 12px; color: var(--dor-ink-soft); margin-left: 2px; }
+  .dor-close { margin-left: auto; background: var(--dor-surface); color: var(--dor-ink); border: 1px solid var(--dor-line); border-radius: 10px; width: 40px; height: 40px; font-size: 20px; cursor: pointer; }
+  .dor-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 11px; font-size: 11.5px; color: var(--dor-ink-soft); }
+  .dor-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.real { background: var(--real); } .dot.planned { background: var(--planned); } .dot.mock { background: var(--mock); }
+
+  .dor-body { overflow-y: auto; padding: 14px 14px 26px; flex: 1; scrollbar-width: thin; }
+
+  /* Seção Localização (sempre visível no topo) */
+  .dor-find { background: var(--dor-surface); border: 1px solid var(--dor-line); border-left: 4px solid var(--ph-discovery); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .dor-find h2 { font-size: 16px; margin: 0 0 3px; display: flex; align-items: center; gap: 8px; }
+  .dor-find .phase { font-size: 11px; color: var(--dor-ink-soft); margin: 0 0 11px; }
+  .dor-inrow { display: flex; gap: 8px; }
+  .dor-inrow input { flex: 1; min-width: 0; min-height: 48px; padding: 11px 13px; font: inherit; border-radius: 11px; border: 1.5px solid var(--dor-line); background: #fff; color: #10141c; }
+  .dor-mic { min-height: 48px; width: 52px; border: 0; border-radius: 11px; background: var(--ph-discovery); color: #fff; font-size: 20px; cursor: pointer; }
+  .dor-mic.listening { background: var(--halo-red); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--halo-red) 40%, transparent); } }
+  .dor-go { min-height: 48px; padding: 0 14px; border: 0; border-radius: 11px; background: #eef3f9; color: #10141c; font-weight: 700; cursor: pointer; }
+  .dor-status { font-size: 13px; color: var(--dor-ink-soft); margin: 10px 0 0; min-height: 18px; line-height: 1.4; }
+  .dor-opts { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .dor-opt { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; min-height: 52px; padding: 12px; border-radius: 11px; border: 2px solid transparent; background: #eef3f9; color: #10141c; font: inherit; font-weight: 600; cursor: pointer; }
+  .dor-opt:hover { background: #fff; }
+  .dor-opt .num { flex: 0 0 26px; height: 26px; border-radius: 7px; background: #10141c; color: #fff; display: grid; place-items: center; font-size: 14px; }
+  .dor-meter { height: 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; margin: 10px 0 0; display: none; }
+  .dor-meter.on { display: block; }
+  .dor-meter > i { display: block; height: 100%; width: 0; border-radius: 999px; transition: width .3s, background-color .3s; }
+
+  /* Acordeão de fases */
+  .dor-acc { border: 1px solid var(--dor-line); border-radius: 13px; overflow: hidden; margin-bottom: 10px; background: var(--dor-surface); }
+  .dor-acc > summary { list-style: none; cursor: pointer; padding: 13px 14px; display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .dor-acc > summary::-webkit-details-marker { display: none; }
+  .dor-acc > summary .ph-ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 16px; flex: 0 0 30px; }
+  .dor-acc > summary .en { font-weight: 500; font-size: 11px; color: var(--dor-ink-soft); display: block; }
+  .dor-acc > summary .chev { margin-left: auto; transition: transform .2s; color: var(--dor-ink-soft); }
+  .dor-acc[open] > summary .chev { transform: rotate(180deg); }
+  .dor-acc .panel { padding: 4px 14px 16px; }
+  .acc-access > summary .ph-ico { background: var(--ph-access); }
+  .acc-perception > summary .ph-ico { background: var(--ph-perception); }
+  .acc-content > summary .ph-ico { background: var(--ph-content); }
+  .acc-execution > summary .ph-ico { background: var(--ph-execution); }
+  .acc-autonomy > summary .ph-ico { background: var(--ph-autonomy); }
+
+  .ctl { margin: 12px 0; }
+  .ctl .lab { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; margin-bottom: 7px; }
+  .ctl .lab .tags { margin-left: auto; }
+  .chip { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; font-weight: 700; letter-spacing: .2px; }
+  .chip.real { background: color-mix(in srgb, var(--real) 22%, var(--dor-surface)); color: #bdf0c8; }
+  .chip.planned { background: color-mix(in srgb, var(--planned) 24%, var(--dor-surface)); color: #ffdfa8; }
+  .chip.mock { background: color-mix(in srgb, var(--mock) 24%, var(--dor-surface)); color: #d6e2ee; }
+
+  .toggle { display: flex; align-items: center; gap: 10px; width: 100%; background: var(--dor-surface-2); border: 1px solid var(--dor-line); border-radius: 11px; padding: 11px 12px; color: var(--dor-ink); cursor: pointer; font: inherit; }
+  .toggle .sw { flex: 0 0 42px; width: 42px; height: 24px; border-radius: 999px; background: #3a4150; position: relative; transition: background .18s; }
+  .toggle .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .18s; }
+  .toggle[aria-pressed="true"] .sw { background: var(--dor-accent); }
+  .toggle[aria-pressed="true"] .sw::after { transform: translateX(18px); }
+  .toggle .t { text-align: left; flex: 1; }
+  .toggle .t small { display: block; color: var(--dor-ink-soft); font-weight: 400; font-size: 11.5px; }
+
+  .slider { display: flex; align-items: center; gap: 10px; }
+  .slider input[type="range"] { flex: 1; accent-color: var(--dor-accent); }
+  .slider .val { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 48px; text-align: right; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dbtn { border: 1px solid var(--dor-line); background: var(--dor-surface-2); color: var(--dor-ink); border-radius: 10px; padding: 11px 13px; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; }
+  .dbtn:hover { border-color: var(--dor-accent); }
+  .dbtn.primary { background: var(--ph-content); border-color: transparent; color: #fff; }
+  .dbtn.exec { background: var(--ph-execution); border-color: transparent; color: #fff; }
+  .dbtn.wide { width: 100%; justify-content: center; }
+
+  .dor-out { background: var(--dor-bg); border: 1px solid var(--dor-line); border-radius: 11px; padding: 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.5; color: var(--dor-ink); }
+  .dor-out h4 { margin: 0 0 7px; font-size: 13px; color: var(--dor-accent); }
+  .dor-out ul { margin: 0; padding-left: 18px; } .dor-out li { margin: 4px 0; }
+  .dor-note { font-size: 11.5px; color: var(--dor-ink-soft); margin-top: 8px; }
+
+  .qa-log { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .qa { padding: 10px 12px; border-radius: 11px; font-size: 13.5px; line-height: 1.5; }
+  .qa.me { background: var(--dor-surface-2); align-self: flex-end; max-width: 90%; }
+  .qa.dor { background: color-mix(in srgb, var(--ph-content) 20%, var(--dor-bg)); border: 1px solid color-mix(in srgb, var(--ph-content) 40%, transparent); }
+  .qa.dor .src { display: block; margin-top: 6px; font-size: 11px; color: var(--dor-ink-soft); }
+
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; }
+  .preset { flex: 1 1 100px; border: 1px solid var(--dor-line); background: var(--dor-surface-2); color: var(--dor-ink); border-radius: 11px; padding: 11px 10px; cursor: pointer; font: inherit; text-align: center; }
+  .preset:hover { border-color: var(--ph-autonomy); }
+  .preset b { display: block; font-size: 13.5px; } .preset small { color: var(--dor-ink-soft); font-size: 11px; }
+  .persist { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--dor-ink-soft); background: var(--dor-surface-2); border: 1px solid var(--dor-line); border-radius: 11px; padding: 11px 12px; margin-top: 10px; }
+  .persist .ok { color: var(--real); font-weight: 700; }
+
+  .principle { margin-top: 12px; padding: 12px; border-radius: 11px; background: color-mix(in srgb, var(--ph-autonomy) 20%, var(--dor-bg)); border: 1px solid color-mix(in srgb, var(--ph-autonomy) 42%, transparent); font-size: 13px; line-height: 1.5; }
+
+  /* Halo + dica (fases Localização/Execução) */
+  #dor-halo { position: fixed; z-index: 2147483002; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none; display: none; border: 6px solid var(--halo-red); box-shadow: 0 0 22px currentColor; color: var(--halo-red); opacity: .92; transition: border-color .08s, color .08s, width .08s, height .08s, margin .08s; }
+  #dor-hint { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 2147483002; max-width: 92vw; display: none; background: var(--dor-bg); color: var(--dor-ink); border: 1px solid var(--dor-line); border-radius: 12px; padding: 11px 16px; font-size: 14.5px; line-height: 1.5; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  #dor-hint .lg { display: inline-flex; align-items: center; gap: 5px; margin: 0 5px; }
+  #dor-hint .sw2 { width: 12px; height: 12px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
+  kbd { background: #2a2f3a; border-radius: 5px; padding: 1px 7px; font-size: 12.5px; }
+
+  #dor-toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px); z-index: 2147483003; background: var(--dor-bg); color: var(--dor-ink); border: 1px solid var(--dor-line); border-left: 5px solid var(--real); border-radius: 12px; padding: 13px 18px; font-size: 14.5px; box-shadow: 0 10px 34px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90vw; }
+  #dor-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Mapa da Jornada (modal) */
+  #dor-jm { position: fixed; inset: 0; z-index: 2147483100; display: none; background: rgba(6,8,12,.7); backdrop-filter: blur(3px); padding: 24px; overflow: auto; }
+  #dor-jm.open { display: block; }
+  .jm-card { max-width: 980px; margin: 0 auto; background: var(--dor-bg); color: var(--dor-ink); border: 1px solid var(--dor-line); border-radius: 18px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+  .jm-card .jm-top { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 4px; }
+  .jm-card h2 { font-family: var(--font-display); margin: 0; font-size: 24px; }
+  .jm-card .sub { color: var(--dor-ink-soft); font-size: 13px; margin: 2px 0 18px; }
+  .jm-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .jm-col { border: 1px solid var(--dor-line); border-radius: 12px; overflow: hidden; background: var(--dor-surface); display: flex; flex-direction: column; }
+  .jm-col .ph { color: #fff; padding: 10px; font-weight: 700; font-size: 13px; }
+  .jm-col .ph small { display: block; font-weight: 500; opacity: .9; font-size: 10.5px; }
+  .jm-col .cell { padding: 9px 10px; border-top: 1px solid var(--dor-line); font-size: 11.5px; line-height: 1.4; }
+  .jm-col .cell .k { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--dor-ink-soft); margin-bottom: 2px; }
+  .jm-col .cell.ev { color: #bdf0c8; font-weight: 600; }
+  .jm-col .cell.feat { background: color-mix(in srgb, var(--dor-accent) 10%, transparent); }
+  .jm-foot { font-size: 11.5px; color: var(--dor-ink-soft); margin-top: 16px; line-height: 1.5; }
+  .jm-close { margin-left: auto; background: var(--dor-surface); color: var(--dor-ink); border: 1px solid var(--dor-line); border-radius: 10px; width: 40px; height: 40px; font-size: 20px; cursor: pointer; flex: 0 0 40px; }
+
+  .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .skip { position: fixed; left: 10px; top: -60px; z-index: 2147483200; background: var(--dor-bg); color: #fff; padding: 11px 16px; border-radius: 10px; transition: top .18s; text-decoration: none; }
+  .skip:focus { top: 10px; }
+
+  @media (max-width: 760px) {
+    .news { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 2.1em; }
+    .jm-grid { grid-template-columns: 1fr; }
+    #dor-panel { width: 100vw; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+<!-- ============================ PORTAL SIMULADO ============================ -->
+<div id="portal">
+  <div class="demo-ribbon">⚠️ <b>Ambiente de demonstração</b> — portal fictício (Universidade Aurora), conteúdo de exemplo. A extensão <b>Dør</b> real roda sobre qualquer site.</div>
+
+  <div class="util"><div class="wrap">
+    <span class="brandname">Universidade Aurora</span>
+    <a href="#">Acessibilidade</a><a href="#">Webmail</a><a href="#">Ajuda</a><a href="#">Entrar</a>
+  </div></div>
+
+  <header class="masthead"><div class="wrap">
+    <a class="logo" href="#">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#123a5e"/><path d="M11 28V12h7c5 0 8 3 8 8s-3 8-8 8h-7z" fill="none" stroke="#f0f4f8" stroke-width="3"/><circle cx="29" cy="12" r="3" fill="#b8742a"/></svg>
+      <span class="name">Aurora<span class="sub">Portal do Estudante</span></span>
+    </a>
+    <form class="portal-search" onsubmit="return false">
+      <input type="search" aria-label="Buscar no portal" placeholder="Buscar no portal…">
+      <button type="submit" aria-label="Buscar">🔍</button>
+    </form>
+  </div></header>
+
+  <nav class="mainnav" aria-label="Menu principal"><div class="wrap">
+    <a href="#cursos">Graduação</a>
+    <a href="#cursos">Pós-graduação</a>
+    <a href="#estudante">Extensão</a>
+    <a href="#inscricao">Vestibular</a>
+    <a href="#estudante">Bolsas e Auxílios</a>
+    <a href="#avisos">Concursos</a>
+    <a href="#rodape">Contato</a>
+  </div></nav>
+
+  <main id="conteudo">
+    <div class="hero"><div class="wrap">
+      <p class="eyebrow">Inscrições abertas</p>
+      <h1>Vestibular 2027 da Universidade Aurora</h1>
+      <p>Mais de 40 cursos de graduação, bolsas de até 100% e um campus pensado para todas as pessoas. As provas acontecem em 15 de março de 2027; a inscrição leva cerca de dez minutos.</p>
+      <a class="btn" href="#inscricao">Inscreva-se no vestibular →</a>
+      <a class="btn ghost" href="#cursos">Ver cursos</a>
+    </div></div>
+
+    <section class="block" id="cursos"><div class="wrap">
+      <h2>Cursos em destaque</h2>
+      <p class="lead">Escolha uma área para ver grade curricular, notas de corte e formas de ingresso.</p>
+      <div class="cards">
+        <a class="card" href="#inscricao"><span class="ico" style="background:#086d9e">⚖️</span><h3>Direito</h3><p>Bacharelado · 10 semestres · matutino e noturno.</p></a>
+        <a class="card" href="#inscricao"><span class="ico" style="background:#176f63">🛠️</span><h3>Engenharia de Produção</h3><p>Bacharelado · 10 semestres · integral.</p></a>
+        <a class="card" href="#inscricao"><span class="ico" style="background:#99494d">🩺</span><h3>Medicina</h3><p>Bacharelado · 12 semestres · integral.</p></a>
+        <a class="card" href="#inscricao"><span class="ico" style="background:#9d671c">📊</span><h3>Administração</h3><p>Bacharelado · 8 semestres · noturno.</p></a>
+        <a class="card" href="#inscricao"><span class="ico" style="background:#6932ba">🧠</span><h3>Psicologia</h3><p>Bacharelado · 10 semestres · matutino.</p></a>
+        <a class="card" href="#inscricao"><span class="ico" style="background:#566579">💻</span><h3>Ciência da Computação</h3><p>Bacharelado · 8 semestres · integral.</p></a>
+      </div>
+    </div></section>
+
+    <section class="block" id="avisos" style="background:var(--surface-2)"><div class="wrap">
+      <h2>Notícias e avisos</h2>
+      <p class="lead">Fique por dentro dos prazos e oportunidades do semestre.</p>
+      <div class="news">
+        <article>
+          <span class="date">02 de dezembro</span>
+          <h3>Edital do vestibular 2027 publicado</h3>
+          <p>O edital com o cronograma completo, as regras de isenção da taxa e a lista de cursos já está disponível. As inscrições seguem até 28 de fevereiro de 2027, e a taxa é de R$ 90,00, com isenção para estudantes de escola pública. Candidatos com deficiência podem solicitar atendimento especializado no ato da inscrição.</p>
+        </article>
+        <article>
+          <span class="date">28 de novembro</span>
+          <h3>Concurso para professores e técnicos</h3>
+          <p>A universidade abriu concurso público com 32 vagas para docentes e 15 para o quadro técnico-administrativo. As provas ocorrem em janeiro, e as inscrições vão até 20 de dezembro pelo Portal de Concursos. O edital detalha remuneração, requisitos e o conteúdo programático de cada área.</p>
+        </article>
+        <article>
+          <span class="date">20 de novembro</span>
+          <h3>Programa de bolsas e auxílios 2027</h3>
+          <p>Estão abertas as inscrições para bolsas de mérito, auxílio-moradia e auxílio-permanência. O programa prioriza estudantes em situação de vulnerabilidade e oferece acompanhamento acadêmico ao longo de todo o curso. Os resultados saem em fevereiro, antes do início das aulas.</p>
+        </article>
+        <article>
+          <span class="date">12 de novembro</span>
+          <h3>Semana de extensão recebe a comunidade</h3>
+          <p>Oficinas, cursos livres e atividades de formação continuada acontecem de 3 a 7 de fevereiro, abertos ao público. A programação inclui tecnologia assistiva, libras e inovação social, com emissão de certificado para os participantes.</p>
+        </article>
+      </div>
+    </div></section>
+
+    <section class="block" id="estudante"><div class="wrap">
+      <h2>Para o estudante</h2>
+      <p class="lead">Serviços mais acessados por quem já estuda na Aurora.</p>
+      <div class="quicklinks">
+        <a href="#">Portal do Aluno</a>
+        <a href="#">Biblioteca digital</a>
+        <a href="#">Calendário acadêmico</a>
+        <a href="#estudante">Bolsas e financiamento</a>
+        <a href="#">Estágios e carreiras</a>
+        <a href="#rodape">Secretaria acadêmica</a>
+        <a href="#">Núcleo de acessibilidade</a>
+        <a href="#">Atendimento ao estudante</a>
+      </div>
+    </div></section>
+
+    <section class="block" id="inscricao"><div class="wrap">
+      <h2>Inscrição no Vestibular 2027</h2>
+      <p class="lead">Preencha os dados abaixo. Campos com <span style="color:#c0392b">*</span> são obrigatórios. Use <b>“Me guiar no formulário”</b> no Dør (fase Execução) para preencher passo a passo.</p>
+      <form class="formcard" id="form-insc" onsubmit="return false">
+        <div class="field"><label for="f-nome">Nome completo <span class="req">*</span></label>
+          <input id="f-nome" name="nome" type="text" autocomplete="name" data-step="Digite seu nome completo, como no documento.">
+        </div>
+        <div class="field"><label for="f-email">E-mail <span class="req">*</span></label>
+          <input id="f-email" name="email" type="email" autocomplete="email" data-step="Informe um e-mail válido; é por ele que você recebe a confirmação.">
+          <p class="help">Enviaremos a confirmação da inscrição para este endereço.</p>
+        </div>
+        <div class="field"><label for="f-curso">Curso pretendido <span class="req">*</span></label>
+          <select id="f-curso" name="curso" data-step="Escolha o curso para o qual você quer concorrer.">
+            <option value="">Selecione um curso…</option>
+            <option>Direito</option><option>Engenharia de Produção</option><option>Medicina</option>
+            <option>Administração</option><option>Psicologia</option><option>Ciência da Computação</option>
+          </select>
+        </div>
+        <div class="field"><label for="f-nasc">Data de nascimento <span class="req">*</span></label>
+          <input id="f-nasc" name="nasc" type="date" data-step="Informe sua data de nascimento.">
+        </div>
+        <div class="field check">
+          <input id="f-termos" name="termos" type="checkbox" data-step="Marque para aceitar o edital e a política de privacidade.">
+          <label for="f-termos">Li e aceito o edital e a política de privacidade.</label>
+        </div>
+        <button class="btn" id="f-enviar" type="submit" data-step="Por fim, envie a inscrição.">Enviar inscrição</button>
+        <p class="help" id="f-msg" role="status" aria-live="polite" style="margin-top:12px"></p>
+      </form>
+    </div></section>
+  </main>
+
+  <footer class="portal-foot" id="rodape"><div class="wrap">
+    <div><h4>Universidade Aurora</h4><a href="#">Sobre a instituição</a><a href="#">Campus e mapas</a><a href="#">Trabalhe conosco</a></div>
+    <div><h4>Estudante</h4><a href="#">Portal do Aluno</a><a href="#estudante">Bolsas</a><a href="#">Biblioteca</a></div>
+    <div><h4>Ingresso</h4><a href="#inscricao">Vestibular</a><a href="#">Transferência</a><a href="#">Pós-graduação</a></div>
+    <div><h4>Contato</h4><a href="#">(00) 0000-0000</a><a href="#">contato@aurora.exemplo</a><a href="#">Secretaria acadêmica</a></div>
+  </div></footer>
+
+  <!-- Ruído visual: a fase Percepção remove (classe .noise) -->
+  <aside class="promo noise" id="promo" aria-label="Aviso promocional">
+    <button class="x" aria-label="Fechar aviso" onclick="document.getElementById('promo').remove()">×</button>
+    <h4>🎓 Vestibular 2027</h4>
+    <p>Inscrições abertas! Garanta sua vaga com bolsa de até 100%.</p>
+    <a class="btn" style="padding:8px 14px;min-height:38px;font-size:.9em" href="#inscricao">Inscrever agora</a>
+  </aside>
+  <div class="cookie noise" id="cookie" role="region" aria-label="Aviso de cookies">
+    <p>🍪 Usamos cookies para melhorar sua experiência e analisar o tráfego. Ao continuar, você concorda com nossa política.</p>
+    <button class="btn sec" onclick="document.getElementById('cookie').remove()">Preferências</button>
+    <button class="btn" onclick="document.getElementById('cookie').remove()">Aceitar</button>
+  </div>
+</div>
+
+<!-- ============================ SOBREPOSIÇÃO DØR ============================ -->
+<button id="dor-fab" aria-label="Abrir o Dør — assistente de acessibilidade (Alt+V)" aria-expanded="false" title="Dør — Alt+V"><span class="ring"></span>🎤</button>
+
+<aside id="dor-panel" aria-label="Dør — assistente de acessibilidade" aria-hidden="true">
+  <div class="dor-head">
+    <div class="top">
+      <span class="dor-word">D<span class="o">ø</span>r</span>
+      <span class="dor-tag">v3 · modelo funcional</span>
+      <button class="dor-close" id="dor-close" aria-label="Fechar o Dør">×</button>
+    </div>
+    <div class="dor-legend">
+      <span><i class="dot real"></i> 🟢 real (roda aqui)</span>
+      <span><i class="dot planned"></i> 🟠 planejado (back-end)</span>
+      <span><i class="dot mock"></i> ⚪ exemplo</span>
+    </div>
+  </div>
+
+  <div class="dor-body">
+    <!-- LOCALIZAÇÃO / Discovery -->
+    <div class="dor-find">
+      <h2>🧭 O que você procura?</h2>
+      <p class="phase">Fase <b>Localização</b> · Discovery — fale ou digite; o Dør mostra até 4 opções e guia o mouse.</p>
+      <div class="dor-inrow">
+        <button class="dor-mic" id="dor-mic" aria-label="Falar o que procura" title="Falar">🎤</button>
+        <input id="dor-q" type="text" placeholder="ex.: quero me inscrever no vestibular" aria-label="Digite o que procura" autocomplete="off">
+        <button class="dor-go" id="dor-gobtn">OK</button>
+      </div>
+      <div class="dor-meter" id="dor-meter"><i></i></div>
+      <p class="dor-status" id="dor-status" role="status" aria-live="polite">Toque no 🎤 ou digite. Teclas 1–4 escolhem uma opção.</p>
+      <div class="dor-opts" id="dor-opts" role="group" aria-label="Opções sugeridas"></div>
+    </div>
+
+    <!-- ACESSO / Access -->
+    <details class="dor-acc acc-access" open>
+      <summary><span class="ph-ico">🔎</span><span>Acesso<span class="en">Access · enxergar a tela</span></span><span class="chev">▾</span></summary>
+      <div class="panel">
+        <div class="ctl">
+          <div class="lab">Ampliar o texto <span class="tags"><span class="chip real">🟢 real</span></span></div>
+          <div class="slider"><input type="range" id="c-text" min="100" max="220" step="10" value="100" aria-label="Tamanho do texto em porcentagem"><span class="val" id="c-text-v">100%</span></div>
+        </div>
+        <div class="ctl"><button class="toggle" id="c-dark" aria-pressed="false"><span class="sw"></span><span class="t">Modo escuro<small>reduz o brilho da página</small></span><span class="chip real">🟢</span></button></div>
+        <div class="ctl"><button class="toggle" id="c-contrast" aria-pressed="false"><span class="sw"></span><span class="t">Alto contraste<small>preto no branco, sem sombras</small></span><span class="chip real">🟢</span></button></div>
+      </div>
+    </details>
+
+    <!-- PERCEPÇÃO / Perception -->
+    <details class="dor-acc acc-perception">
+      <summary><span class="ph-ico">👁️</span><span>Percepção<span class="en">Perception · identificar elementos</span></span><span class="chev">▾</span></summary>
+      <div class="panel">
+        <div class="ctl"><button class="toggle" id="c-font" aria-pressed="false"><span class="sw"></span><span class="t">Fonte mais legível<small>Atkinson Hyperlegible, para baixa visão</small></span><span class="chip real">🟢</span></button></div>
+        <div class="ctl"><button class="toggle" id="c-space" aria-pressed="false"><span class="sw"></span><span class="t">Mais espaçamento<small>linhas e letras mais soltas</small></span><span class="chip real">🟢</span></button></div>
+        <div class="ctl"><button class="toggle" id="c-noise" aria-pressed="false"><span class="sw"></span><span class="t">Reduzir ruído visual<small>oculta pop-up, banner de cookies e avisos</small></span><span class="chip real">🟢</span></button></div>
+      </div>
+    </details>
+
+    <!-- CONTEÚDO / Content -->
+    <details class="dor-acc acc-content">
+      <summary><span class="ph-ico">📄</span><span>Conteúdo<span class="en">Content · ler e compreender</span></span><span class="chev">▾</span></summary>
+      <div class="panel">
+        <div class="ctl">
+          <div class="lab">Resumir a página <span class="tags"><span class="chip real">🟢 extrativo</span></span></div>
+          <button class="dbtn primary wide" id="c-sum">✦ Gerar resumo da página</button>
+          <div class="dor-out" id="sum-out" hidden></div>
+        </div>
+        <div class="ctl">
+          <div class="lab">Ler em voz alta <span class="tags"><span class="chip real">🟢 TTS</span></span></div>
+          <div class="btnrow">
+            <button class="dbtn exec" id="c-read">▶ Ler a página</button>
+            <button class="dbtn" id="c-read-stop">■ Parar</button>
+          </div>
+          <div class="slider" style="margin-top:10px"><span style="font-size:12px;color:var(--dor-ink-soft)">Velocidade</span><input type="range" id="c-speed" min="0.7" max="1.6" step="0.1" value="1" aria-label="Velocidade da leitura"><span class="val" id="c-speed-v">1.0×</span></div>
+          <p class="dor-note" id="read-note">Usa a voz do navegador (Web Speech). Se o áudio não estiver disponível, a frase lida fica destacada na página.</p>
+        </div>
+        <div class="ctl">
+          <div class="lab">Perguntar sobre a página <span class="tags"><span class="chip planned">🟠 RAG</span></span></div>
+          <div class="dor-inrow">
+            <input id="c-ask" type="text" placeholder="ex.: até quando posso me inscrever?" aria-label="Pergunte sobre a página" autocomplete="off" style="background:#fff;color:#10141c;border-radius:11px;border:1.5px solid var(--dor-line);min-height:46px;padding:10px 12px">
+            <button class="dor-go" id="c-ask-go">Perguntar</button>
+          </div>
+          <div class="qa-log" id="qa-log"></div>
+          <p class="dor-note">No produto final, responde com base nos documentos oficiais (back-end multiagente + RAG). Aqui são respostas de exemplo sobre este portal fictício.</p>
+        </div>
+      </div>
+    </details>
+
+    <!-- EXECUÇÃO / Execution -->
+    <details class="dor-acc acc-execution">
+      <summary><span class="ph-ico">✍️</span><span>Execução<span class="en">Execution · fazer tarefas</span></span><span class="chev">▾</span></summary>
+      <div class="panel">
+        <div class="ctl">
+          <div class="lab">Guia passo a passo no formulário <span class="tags"><span class="chip real">🟢</span></span></div>
+          <button class="dbtn exec wide" id="c-guideform">🧭 Me guiar na inscrição</button>
+          <p class="dor-note">Destaca um campo por vez, explica o que preencher e lê a instrução em voz alta. Você digita e decide — o Dør só orienta.</p>
+        </div>
+        <div class="ctl"><button class="toggle" id="c-highlight" aria-pressed="false"><span class="sw"></span><span class="t">Destacar links e botões<small>contorna tudo que é clicável na página</small></span><span class="chip real">🟢</span></button></div>
+      </div>
+    </details>
+
+    <!-- AUTONOMIA / Autonomy -->
+    <details class="dor-acc acc-autonomy">
+      <summary><span class="ph-ico">🧩</span><span>Autonomia<span class="en">Autonomy · no controle, sozinho</span></span><span class="chev">▾</span></summary>
+      <div class="panel">
+        <div class="ctl">
+          <div class="lab">Perfis rápidos <span class="tags"><span class="chip real">🟢</span></span></div>
+          <div class="presets">
+            <button class="preset" data-preset="padrao"><b>Padrão</b><small>tudo neutro</small></button>
+            <button class="preset" data-preset="baixa-visao"><b>Baixa visão</b><small>texto grande + contraste</small></button>
+            <button class="preset" data-preset="audio"><b>Por áudio</b><small>leitura + menos ruído</small></button>
+          </div>
+        </div>
+        <div class="persist">
+          <span class="ok" id="persist-ok">✓</span>
+          <span id="persist-txt">Suas preferências ficam salvas neste navegador e voltam ao recarregar.</span>
+        </div>
+        <div class="btnrow" style="margin-top:10px">
+          <button class="dbtn" id="c-reset">↺ Restaurar padrão</button>
+          <button class="dbtn" id="c-forget">🗑 Esquecer preferências</button>
+        </div>
+        <div class="principle">O Dør <b>indica e orienta</b> — você decide e clica. Nada é enviado nem alterado sem você. As preferências só saem deste navegador se você permitir.</div>
+        <button class="dbtn wide" id="c-jmap" style="margin-top:12px">🗺️ Ver o Mapa da Jornada (6 fases)</button>
+        <p class="dor-note" style="margin-top:12px">Projeto Dør · Residência em IA — Instituto Eldorado / PUC-Campinas · Challenge 2 (Acessibilidade Digital).</p>
+      </div>
+    </details>
+  </div>
+</aside>
+
+<div id="dor-halo" aria-hidden="true"></div>
+<div id="dor-hint" role="status" aria-live="polite"></div>
+<div id="dor-toast" role="status" aria-live="polite"></div>
+
+<!-- Mapa da Jornada -->
+<div id="dor-jm" role="dialog" aria-modal="true" aria-label="Mapa da Jornada do Usuário">
+  <div class="jm-card">
+    <div class="jm-top">
+      <div><h2>Mapa da Jornada — Dør</h2><p class="sub">6 fases × barreira → oportunidade → recurso do Dør, com a evidência da pesquisa (base de 2 participantes).</p></div>
+      <button class="jm-close" id="jm-close" aria-label="Fechar o mapa">×</button>
+    </div>
+    <div class="jm-grid" id="jm-grid"></div>
+    <p class="jm-foot"><b>Requisitos técnicos</b> = derivados das necessidades declaradas (não são afirmação de que já foram implementados). <b>Métricas de sucesso</b> = indicadores propostos para validação futura, ainda sem resultados. Este modelo demonstra os recursos; não inventa dados nem resultados de pesquisa.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const portal = $('portal');
+
+  /* ---------- utilidades ---------- */
+  const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const tokens = (s) => norm(s).match(/[a-z0-9]+/g) || [];
+  const esc = (s) => (s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ---------- toast + status ---------- */
+  let toastT = null;
+  function toast(msg) {
+    const t = $('dor-toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+  const say = (m) => { $('dor-status').textContent = m; };
+
+  /* ======================================================================
+     PREFERÊNCIAS — fase Autonomia (persistência real em localStorage)
+     ====================================================================== */
+  const DEF = { text:100, dark:false, contrast:false, font:false, space:false, noise:false, highlight:false, speed:1, remember:true };
+  let prefs = Object.assign({}, DEF);
+  const KEY = 'dor.v3.prefs';
+
+  function load() {
+    try { const raw = localStorage.getItem(KEY); if (raw) prefs = Object.assign({}, DEF, JSON.parse(raw)); }
+    catch (e) { prefs = Object.assign({}, DEF); }
+  }
+  function save() {
+    if (!prefs.remember) return;
+    try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) {}
+  }
+  function apply() {
+    portal.style.setProperty('--ptext', (prefs.text / 100).toFixed(2));
+    $('c-text').value = prefs.text; $('c-text-v').textContent = prefs.text + '%';
+    portal.dataset.ptheme = prefs.dark ? 'dark' : 'light';
+    if (prefs.contrast) portal.dataset.contrast = 'high'; else delete portal.dataset.contrast;
+    portal.classList.toggle('readable', prefs.font);
+    portal.classList.toggle('spacing', prefs.space);
+    portal.classList.toggle('dor-nonoise', prefs.noise);
+    portal.classList.toggle('dor-highlight', prefs.highlight);
+    $('c-speed').value = prefs.speed; $('c-speed-v').textContent = prefs.speed.toFixed(1) + '×';
+    press('c-dark', prefs.dark); press('c-contrast', prefs.contrast); press('c-font', prefs.font);
+    press('c-space', prefs.space); press('c-noise', prefs.noise); press('c-highlight', prefs.highlight);
+    const ok = $('persist-ok'), txt = $('persist-txt');
+    if (prefs.remember) { ok.textContent='✓'; ok.style.color='var(--real)'; txt.textContent='Suas preferências ficam salvas neste navegador e voltam ao recarregar.'; }
+    else { ok.textContent='○'; ok.style.color='var(--dor-ink-soft)'; txt.textContent='Memória desligada: as preferências valem só nesta visita.'; }
+  }
+  const press = (id, on) => $(id) && $(id).setAttribute('aria-pressed', on ? 'true' : 'false');
+  function setPref(k, v) { prefs[k] = v; apply(); save(); }
+
+  /* bind toggles/sliders */
+  const toggles = { 'c-dark':'dark','c-contrast':'contrast','c-font':'font','c-space':'space','c-noise':'noise','c-highlight':'highlight' };
+  Object.entries(toggles).forEach(([id,k]) => $(id).addEventListener('click', () => setPref(k, !prefs[k])));
+  $('c-text').addEventListener('input', (e) => setPref('text', +e.target.value));
+  $('c-speed').addEventListener('input', (e) => { prefs.speed = +e.target.value; $('c-speed-v').textContent = prefs.speed.toFixed(1)+'×'; save(); });
+
+  /* presets + reset + forget */
+  const PRESETS = {
+    padrao: { ...DEF },
+    'baixa-visao': { ...DEF, text:170, contrast:true, font:true, highlight:true },
+    audio: { ...DEF, noise:true, speed:1.0 },
+  };
+  document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => {
+    const p = PRESETS[b.dataset.preset]; prefs = Object.assign({}, p, { remember: prefs.remember });
+    apply(); save(); toast('Perfil aplicado: ' + b.querySelector('b').textContent);
+    if (b.dataset.preset === 'audio') setTimeout(readPage, 300);
+  }));
+  $('c-reset').addEventListener('click', () => { prefs = Object.assign({}, DEF, { remember: prefs.remember }); apply(); save(); toast('Preferências restauradas.'); });
+  $('c-forget').addEventListener('click', () => {
+    try { localStorage.removeItem(KEY); } catch(e){}
+    prefs.remember = false; apply(); toast('Preferências esquecidas neste navegador.');
+  });
+
+  /* ======================================================================
+     PAINEL abrir/fechar
+     ====================================================================== */
+  const panel = $('dor-panel'), fab = $('dor-fab');
+  function openPanel(open) {
+    const o = open ?? !panel.classList.contains('open');
+    panel.classList.toggle('open', o);
+    panel.setAttribute('aria-hidden', o ? 'false' : 'true');
+    fab.setAttribute('aria-expanded', o ? 'true' : 'false');
+    if (o) setTimeout(() => $('dor-q').focus(), 180);
+  }
+  fab.addEventListener('click', () => openPanel());
+  $('dor-close').addEventListener('click', () => openPanel(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); openPanel(true); startVoice(); }
+    if (e.key === 'Escape') { if ($('dor-jm').classList.contains('open')) closeJM(); else if (guideState) clearGuide(); }
+  });
+
+  /* ======================================================================
+     LOCALIZAÇÃO — ranqueamento semântico on-device (TF-IDF char-ngram)
+     ====================================================================== */
+  const SIN = {
+    vestibular:'vestibular ingresso inscricao inscrever enem selecao graduacao prova vaga',
+    cursos:'cursos graduacao curso area bacharelado licenciatura',
+    extensao:'extensao cursos livres capacitacao formacao continuada oficinas semana',
+    concursos:'concurso concursos edital selecao servidor docente professor tecnico administrativo vaga',
+    bolsas:'bolsa bolsas auxilio assistencia estudantil financiamento permanencia moradia merito',
+    pos:'pos graduacao mestrado doutorado especializacao',
+    contato:'contato fale conosco telefone endereco secretaria email atendimento',
+    estudante:'portal aluno biblioteca calendario estagio secretaria acessibilidade',
+  };
+  function grams(s) { s = ' ' + norm(s).replace(/[^a-z0-9]+/g,' ').trim() + ' '; const g = Object.create(null); for (let n=3;n<=4;n++) for (let i=0;i+n<=s.length;i++){ const k=s.slice(i,i+n); g[k]=(g[k]||0)+1; } return g; }
+  function cos(a, b) { let dot=0,na=0,nb=0; for (const k in a){ na+=a[k]*a[k]; if (b[k]) dot+=a[k]*b[k]; } for (const k in b) nb+=b[k]*b[k]; return dot/(Math.sqrt(na*nb)||1); }
+  function topicOf(q) {
+    const qt = new Set(tokens(q)); let best=null, bestS=0;
+    for (const [t,words] of Object.entries(SIN)) { const ws=tokens(words); const hit=ws.filter(w=>qt.has(w)).length; const s=hit/Math.sqrt(ws.length); if (s>bestS){bestS=s;best=t;} }
+    if (!best || bestS<=0) return null;
+    return { topic: best, confidence: clamp(0.45 + bestS*0.9, 0, 0.98) };
+  }
+  function pageLinks() {
+    const seen = new Set(), out = [];
+    portal.querySelectorAll('a[href], button:not(.x)').forEach(el => {
+      const text = (el.innerText || el.getAttribute('aria-label') || '').replace(/\s+/g,' ').trim();
+      if (text.length < 2 || text.length > 60) return;
+      const r = el.getBoundingClientRect(); if (!r.width && !r.height && el.offsetParent===null) { /* ainda inclui ocultos? não */ }
+      const k = norm(text); if (seen.has(k)) return; seen.add(k);
+      let heading=''; try { heading = (el.closest('section, article, nav, header, main, footer, form')?.querySelector('h1,h2,h3,h4')?.innerText||'').slice(0,60); } catch(e){}
+      let pathw=''; try { const h=el.getAttribute('href')||''; pathw = decodeURIComponent(h).replace(/[^a-z0-9]+/gi,' '); } catch(e){}
+      out.push({ el, text, busca: `${text} ${heading} ${pathw}`.trim() });
+    });
+    return out;
+  }
+  function rank(query) {
+    const links = pageLinks(); if (!links.length) return { top:[], topic:null };
+    const t = topicOf(query);
+    const q = query + ' ' + (t && t.confidence>0.5 ? (SIN[t.topic]||'') : '');
+    const qg = grams(q);
+    const scored = links.map(l => ({ l, s: cos(qg, grams(l.busca)) + (/nav|header/i.test(l.el.closest('nav,header')?'nav':'')?0.02:0) }))
+      .sort((a,b) => b.s - a.s);
+    return { top: scored.slice(0,4).map(x=>x.l), topic: t, best: scored[0]?.s||0 };
+  }
+  function renderOpts(res) {
+    const box = $('dor-opts'); box.innerHTML = '';
+    const meter = $('dor-meter');
+    if (res.topic) {
+      const pct = Math.round(res.topic.confidence*100);
+      say(`Tópico: ${res.topic.topic} — confiança ${pct}%. Escolha (ou pressione 1–4):`);
+      meter.classList.add('on'); meter.firstElementChild.style.width = pct+'%';
+      meter.firstElementChild.style.background = warmthColor(res.topic.confidence);
+    } else { meter.classList.remove('on'); say('Escolha uma opção (1–4) e eu guio seu mouse até ela:'); }
+    if (!res.top.length) { say('Não achei um link para isso nesta página. Tente outras palavras.'); return; }
+    res.top.forEach((l,i) => {
+      const b = document.createElement('button'); b.className='dor-opt';
+      b.innerHTML = `<span class="num">${i+1}</span><span>${esc(l.text)}</span>`;
+      b.setAttribute('aria-label', `Opção ${i+1}: ${l.text}`);
+      b.addEventListener('click', () => startGuide(l));
+      box.appendChild(b);
+    });
+  }
+  function suggest(q) { q = (q||'').trim(); if (!q) return; renderOpts(rank(q)); }
+  $('dor-gobtn').addEventListener('click', () => suggest($('dor-q').value));
+  $('dor-q').addEventListener('keydown', (e) => { if (e.key==='Enter') suggest($('dor-q').value); });
+  $('dor-panel').addEventListener('keydown', (e) => {
+    if (/^[1-4]$/.test(e.key) && e.target.id !== 'dor-q' && e.target.id !== 'c-ask') {
+      const opt = $('dor-opts').children[+e.key-1]; if (opt) { e.preventDefault(); opt.click(); }
+    }
+  });
+
+  /* ======================================================================
+     VOZ — capability dictation (artifact) → SpeechRecognition (navegador) → texto
+     ====================================================================== */
+  let dictation = null, SR = null, srActive = false;
+  (async () => {
+    try { if (window.claude && window.claude.use) dictation = await window.claude.use('dictation'); } catch(e) { dictation = null; }
+    if (!dictation) { SR = window.SpeechRecognition || window.webkitSpeechRecognition || null; }
+  })();
+  function micUI(on) { $('dor-mic').classList.toggle('listening', on); }
+  function startVoice() {
+    const mic = $('dor-mic');
+    if (dictation) {
+      try {
+        dictation.onPartial(({text}) => { $('dor-q').value = text; });
+        dictation.onFinal(({text}) => { $('dor-q').value = text; });
+        dictation.onState(({state}) => { micUI(state==='listening'); if (state!=='listening' && $('dor-q').value.trim()) suggest($('dor-q').value); });
+        say('🎤 Ouvindo… fale o que procura.');
+        dictation.start().catch(err => { micUI(false); if (String(err).includes('not_granted')) say('Permissão de voz negada. Digite abaixo.'); else say('Não consegui ouvir. Digite abaixo.'); });
+      } catch(e) { say('Voz indisponível aqui. Digite abaixo.'); }
+      return;
+    }
+    if (SR) {
+      if (srActive) return; const r = new SR(); r.lang='pt-BR'; r.interimResults=true; r.maxAlternatives=1; srActive=true; micUI(true);
+      say('🎤 Ouvindo… fale o que procura.');
+      r.onresult = (e) => { const res = e.results[e.results.length-1]; $('dor-q').value = res[0].transcript; if (res.isFinal) { say(`Entendi: “${res[0].transcript}”`); suggest(res[0].transcript); } };
+      r.onerror = (e) => { say(e.error==='not-allowed' ? 'Permita o microfone ou digite abaixo.' : 'Não consegui ouvir. Digite abaixo.'); };
+      r.onend = () => { srActive=false; micUI(false); };
+      try { r.start(); } catch(e) { srActive=false; micUI(false); }
+      return;
+    }
+    say('🎙️ A voz funciona na extensão real do navegador. Neste modelo, digite o que procura abaixo.');
+    $('dor-q').focus();
+  }
+  $('dor-mic').addEventListener('click', startVoice);
+
+  /* ======================================================================
+     HALO — guia o mouse até o alvo (fases Localização e Execução)
+     ====================================================================== */
+  let guideState = null, prevPt = null;
+  const halo = $('dor-halo'), hint = $('dor-hint');
+  const LEGEND = '<span class="lg"><i class="sw2" style="background:var(--halo-red)"></i>longe</span><span class="lg"><i class="sw2" style="background:var(--halo-amber)"></i>quase</span><span class="lg"><i class="sw2" style="background:var(--halo-blue)"></i>no alvo</span>';
+  function warmthColor(w) { // w: 0 (longe) → 1 (no alvo). Vermelho→âmbar→azul.
+    w = clamp(w,0,1); const mix = (a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+    const red=[211,47,47], amber=[245,183,24], blue=[37,109,235];
+    const c = w<0.5 ? mix(red,amber,w/0.5) : mix(amber,blue,(w-0.5)/0.5);
+    return `rgb(${c[0]},${c[1]},${c[2]})`;
+  }
+  function startGuide(link) {
+    openPanel(false); clearGuide();
+    link.el.scrollIntoView({ block:'center', behavior:'smooth' });
+    const old = link.el.style.outline;
+    link.el.style.outline = '5px solid var(--halo-red)'; link.el.style.outlineOffset = '3px';
+    guideState = { el: link.el, text: link.text, old, kind:'nav' };
+    halo.style.display='block'; hint.style.display='block';
+    hint.innerHTML = `Leve o mouse até <b>“${esc(link.text)}”</b> &nbsp;${LEGEND}&nbsp; · <kbd>Enter</kbd> chega · <kbd>Esc</kbd> cancela`;
+    window.addEventListener('mousemove', onMove, true);
+    window.addEventListener('keydown', onGuideKey, true);
+    window.addEventListener('click', onGuideClick, true);
+    say(`Guiando até “${link.text}”. Siga o halo.`);
+  }
+  function clearGuide() {
+    if (!guideState) return;
+    guideState.el.style.outline = guideState.old || ''; guideState.el.style.outlineOffset='';
+    halo.style.display='none'; hint.style.display='none';
+    window.removeEventListener('mousemove', onMove, true);
+    window.removeEventListener('keydown', onGuideKey, true);
+    window.removeEventListener('click', onGuideClick, true);
+    guideState = null; prevPt = null;
+  }
+  function distToRect(x, y, r) { const dx=Math.max(r.left-x,0,x-r.right), dy=Math.max(r.top-y,0,y-r.bottom); return Math.hypot(dx,dy); }
+  function onMove(e) {
+    if (!guideState) return;
+    const r = guideState.el.getBoundingClientRect();
+    const diag = Math.hypot(innerWidth, innerHeight);
+    const d = distToRect(e.clientX, e.clientY, r);
+    const w = clamp(1 - d/(0.45*diag), 0, 1);     // proximidade → "dando certo"
+    const c = warmthColor(w);
+    const size = Math.round(40 + (1-w)*34);        // pista redundante: perto = halo menor
+    halo.style.width = halo.style.height = size+'px';
+    halo.style.margin = `${-size/2}px 0 0 ${-size/2}px`;
+    halo.style.left = e.clientX+'px'; halo.style.top = e.clientY+'px';
+    halo.style.borderColor = c; halo.style.color = c;
+    guideState.el.style.outlineColor = c;
+    prevPt = { x:e.clientX, y:e.clientY };
+  }
+  function arrive() {
+    const el = guideState.el, text = guideState.text;
+    clearGuide();
+    el.classList.add('dor-arrived'); setTimeout(()=>el.classList.remove('dor-arrived'), 1200);
+    try { el.focus({ preventScroll:true }); } catch(e){}
+    toast('✓ Você chegou: “' + text + '”');
+    // demonstração: se o alvo aponta para uma seção, revela/rola até ela
+    const href = el.getAttribute && el.getAttribute('href');
+    if (href && href.startsWith('#') && href.length>1) { const tgt = document.getElementById(href.slice(1)); if (tgt) tgt.scrollIntoView({ block:'start', behavior:'smooth' }); }
+  }
+  function onGuideKey(e) { if (!guideState) return; if (e.key==='Enter'){ e.preventDefault(); arrive(); } else if (e.key==='Escape'){ clearGuide(); say('Guia cancelado.'); } }
+  function onGuideClick(e) { if (guideState && guideState.el.contains(e.target)) { e.preventDefault(); arrive(); } }
+
+  /* ======================================================================
+     CONTEÚDO — resumo extrativo, leitura por voz, perguntas (mock RAG)
+     ====================================================================== */
+  function pageSummary() {
+    const out = [];
+    const h1 = portal.querySelector('.hero h1'); if (h1) out.push(h1.innerText.trim());
+    portal.querySelectorAll('section.block').forEach(sec => {
+      const h = sec.querySelector('h2'); const p = sec.querySelector('article p, .lead, p');
+      if (h && p) { const first = p.innerText.trim().split(/(?<=[.!?])\s/)[0]; out.push(`${h.innerText.trim()}: ${first}`); }
+    });
+    return out;
+  }
+  $('c-sum').addEventListener('click', () => {
+    const box = $('sum-out'); const items = pageSummary();
+    box.hidden = false;
+    box.innerHTML = '<h4>Resumo da página</h4><ul>' + items.map(t=>`<li>${esc(t)}</li>`).join('') + '</ul>' +
+      '<p class="dor-note">Resumo extrativo gerado no navegador. Na versão final, o resumo e as respostas vêm do back-end multiagente + RAG sobre os documentos oficiais.</p>';
+    toast('Resumo gerado (' + items.length + ' pontos).');
+  });
+
+  let synthOn = false, readEls = [];
+  function readableChunks() {
+    const els = [...portal.querySelectorAll('main h1, main h2, main h3, main p, main .lead')]
+      .filter(el => el.offsetParent !== null && el.innerText.trim().length > 1);
+    return els;
+  }
+  function readPage() {
+    const synth = window.speechSynthesis;
+    stopRead();
+    readEls = readableChunks();
+    if (!readEls.length) return;
+    let i = 0;
+    const highlight = (idx) => { readEls.forEach(e=>e.classList.remove('dor-read-active')); if (readEls[idx]) { readEls[idx].classList.add('dor-read-active'); readEls[idx].scrollIntoView({ block:'center', behavior:'smooth' }); } };
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+      // sem TTS: faz a "leitura visual" destacando frase a frase
+      $('read-note').textContent = 'Áudio indisponível aqui — mostrando a leitura visual (a extensão real fala em voz alta).';
+      synthOn = true; highlight(0);
+      const step = () => { if (!synthOn) return; i++; if (i<readEls.length){ highlight(i); setTimeout(step, 1400); } else { stopRead(); } };
+      setTimeout(step, 1400); return;
+    }
+    synthOn = true;
+    const speakNext = () => {
+      if (!synthOn || i >= readEls.length) { stopRead(); return; }
+      highlight(i);
+      const u = new SpeechSynthesisUtterance(readEls[i].innerText.trim());
+      u.lang = 'pt-BR'; u.rate = prefs.speed;
+      u.onend = () => { i++; speakNext(); };
+      u.onerror = () => { i++; speakNext(); };
+      try { synth.speak(u); } catch(e) { i++; speakNext(); }
+    };
+    try { speakNext(); toast('Lendo a página em voz alta…'); } catch(e) {}
+  }
+  function stopRead() {
+    synthOn = false;
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch(e){}
+    readEls.forEach(e=>e.classList.remove('dor-read-active'));
+  }
+  $('c-read').addEventListener('click', readPage);
+  $('c-read-stop').addEventListener('click', () => { stopRead(); say('Leitura parada.'); });
+
+  // Mock RAG — respostas de exemplo sobre o portal fictício
+  const KB = [
+    { k:['inscri','vestibular','prazo','ate quando','data'], a:'As inscrições do Vestibular 2027 vão até <b>28 de fevereiro de 2027</b> e as provas são em <b>15 de março</b>. A inscrição fica na seção “Inscrição no Vestibular”.' },
+    { k:['taxa','valor','custo','isen'], a:'A taxa de inscrição é de <b>R$ 90,00</b>, com <b>isenção para estudantes de escola pública</b>. Veja as regras no edital.' },
+    { k:['bolsa','auxilio','financ','permanencia'], a:'Há bolsas de <b>mérito</b>, <b>auxílio-moradia</b> e <b>auxílio-permanência</b>. As inscrições do programa de bolsas 2027 já estão abertas e os resultados saem em fevereiro.' },
+    { k:['concurso','professor','tecnico','vaga'], a:'O concurso tem <b>32 vagas para docentes</b> e <b>15 para técnicos</b>; inscrições até <b>20 de dezembro</b> pelo Portal de Concursos.' },
+    { k:['acessib','deficien','atendimento especial','libras'], a:'Candidatos com deficiência podem pedir <b>atendimento especializado</b> na inscrição. A Semana de Extensão inclui tecnologia assistiva e Libras.' },
+    { k:['contato','telefone','email','secretaria'], a:'Fale com a Secretaria Acadêmica pelo rodapé do portal: telefone e e-mail de contato (dados fictícios neste modelo).' },
+  ];
+  function answer(q) {
+    const qn = norm(q); let best=null, bestHit=0;
+    for (const item of KB) { const hit = item.k.filter(k=>qn.includes(norm(k))).length; if (hit>bestHit){bestHit=hit;best=item;} }
+    return best ? best.a : 'No produto final eu respondo com base nos documentos oficiais (RAG). Aqui, experimente perguntar sobre <b>prazo de inscrição</b>, <b>taxa</b>, <b>bolsas</b>, <b>concurso</b> ou <b>acessibilidade</b>.';
+  }
+  function ask() {
+    const q = $('c-ask').value.trim(); if (!q) return;
+    const log = $('qa-log');
+    const me = document.createElement('div'); me.className='qa me'; me.textContent = q; log.appendChild(me);
+    const a = document.createElement('div'); a.className='qa dor';
+    a.innerHTML = answer(q) + '<span class="src">🟠 resposta de exemplo · back-end RAG planejado</span>';
+    log.appendChild(a); $('c-ask').value=''; a.scrollIntoView({ block:'nearest' });
+  }
+  $('c-ask-go').addEventListener('click', ask);
+  $('c-ask').addEventListener('keydown', (e) => { if (e.key==='Enter') ask(); });
+
+  /* ======================================================================
+     EXECUÇÃO — guia passo a passo no formulário
+     ====================================================================== */
+  let formStep = -1, formFields = [];
+  function startFormGuide() {
+    openPanel(false);
+    const form = $('form-insc');
+    form.scrollIntoView({ block:'start', behavior:'smooth' });
+    formFields = [...form.querySelectorAll('[data-step]')];
+    formStep = -1; nextFormStep();
+    window.addEventListener('keydown', formKey, true);
+  }
+  function clearFormGuide() {
+    formFields.forEach(f => f.closest('.field')?.classList.remove('dor-step'));
+    hint.style.display='none'; stopRead(); formStep=-1;
+    window.removeEventListener('keydown', formKey, true);
+  }
+  function formKey(e) { if (formStep<0) return; if (e.key==='Enter' && e.target.tagName!=='BUTTON'){ e.preventDefault(); nextFormStep(); } else if (e.key==='Escape'){ clearFormGuide(); toast('Guia do formulário encerrado.'); } }
+  function nextFormStep() {
+    formFields.forEach(f => f.closest('.field')?.classList.remove('dor-step'));
+    formStep++;
+    if (formStep >= formFields.length) {
+      hint.style.display='block';
+      hint.innerHTML = '✓ Formulário percorrido. Revise e clique em <b>Enviar inscrição</b> quando quiser. <kbd>Esc</kbd> fecha.';
+      toast('Guia concluído. Você decide quando enviar.');
+      window.removeEventListener('keydown', formKey, true);
+      return;
+    }
+    const f = formFields[formStep]; const field = f.closest('.field'); field?.classList.add('dor-step');
+    const msg = f.getAttribute('data-step');
+    f.scrollIntoView({ block:'center', behavior:'smooth' }); try { f.focus({ preventScroll:true }); } catch(e){}
+    hint.style.display='block';
+    hint.innerHTML = `Passo ${formStep+1}/${formFields.length}: <b>${esc(msg)}</b> &nbsp; <kbd>Enter</kbd> próximo · <kbd>Esc</kbd> sai`;
+    // lê a instrução em voz alta, se houver TTS
+    try { const synth=window.speechSynthesis; if (synth && typeof SpeechSynthesisUtterance!=='undefined'){ synth.cancel(); const u=new SpeechSynthesisUtterance(msg); u.lang='pt-BR'; u.rate=prefs.speed; synth.speak(u);} } catch(e){}
+  }
+  $('c-guideform').addEventListener('click', startFormGuide);
+  $('form-insc').addEventListener('submit', () => { $('f-msg').textContent = '✓ (demonstração) Inscrição validada neste modelo — nada foi enviado a nenhum servidor.'; toast('Inscrição validada (demonstração).'); clearFormGuide(); });
+
+  /* ======================================================================
+     MAPA DA JORNADA
+     ====================================================================== */
+  const JM = [
+    { ph:'Acesso', en:'Access', c:'--ph-access', pain:'Dificuldade de visualização sem ampliação.', opp:'Ampliar texto; personalizar cores e contraste.', feat:'Ampliar texto · modo escuro · alto contraste', ev:'2/2 usam lupa digital' },
+    { ph:'Percepção', en:'Perception', c:'--ph-perception', pain:'Baixo contraste, fontes decorativas, cookies e pop-ups sobrepostos.', opp:'Reduzir informação visual; personalizar.', feat:'Fonte legível · espaçamento · reduzir ruído', ev:'2/2 querem personalizar cor' },
+    { ph:'Localização', en:'Discovery', c:'--ph-discovery', pain:'Demora para localizar; difícil identificar botões e links.', opp:'Destaque, organização e navegação por voz.', feat:'Busca por voz · até 4 opções · halo · destacar', ev:'2/2 querem navegação por voz' },
+    { ph:'Conteúdo', en:'Content', c:'--ph-content', pain:'Leitura prolongada e compreensão de imagens e banners.', opp:'Resumo; assistência visual e sonora.', feat:'Resumir · ler em voz alta · perguntar (RAG)', ev:'1/2 deseja resumo da página' },
+    { ph:'Execução', en:'Execution', c:'--ph-execution', pain:'Seleção incorreta; tarefas não concluídas.', opp:'Orientação passo a passo por voz.', feat:'Guia passo a passo no formulário', ev:'2/2 querem orientação por voz' },
+    { ph:'Autonomia', en:'Autonomy', c:'--ph-autonomy', pain:'Precisa pedir ajuda; abandona websites.', opp:'Personalização e persistência das preferências.', feat:'Perfis · preferências salvas · você decide', ev:'2/2 querem persistência' },
+  ];
+  function buildJM() {
+    const g = $('jm-grid'); if (g.children.length) return;
+    JM.forEach(col => {
+      const el = document.createElement('div'); el.className='jm-col';
+      el.innerHTML =
+        `<div class="ph" style="background:var(${col.c})">${col.ph}<small>${col.en}</small></div>`+
+        `<div class="cell"><span class="k">Barreira</span>${esc(col.pain)}</div>`+
+        `<div class="cell"><span class="k">Oportunidade</span>${esc(col.opp)}</div>`+
+        `<div class="cell feat"><span class="k">Recurso do Dør</span>${esc(col.feat)}</div>`+
+        `<div class="cell ev"><span class="k">Evidência</span>${esc(col.ev)}</div>`;
+      g.appendChild(el);
+    });
+  }
+  function openJM() { buildJM(); $('dor-jm').classList.add('open'); setTimeout(()=>$('jm-close').focus(),50); }
+  function closeJM() { $('dor-jm').classList.remove('open'); }
+  $('c-jmap').addEventListener('click', openJM);
+  $('jm-close').addEventListener('click', closeJM);
+  $('dor-jm').addEventListener('click', (e) => { if (e.target.id==='dor-jm') closeJM(); });
+
+  /* ---------- init ---------- */
+  load(); apply();
+  // se o visitante prefere escuro e não há preferência salva, começa o portal no escuro
+  try { if (!localStorage.getItem(KEY) && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) { setPref('dark', true); } } catch(e){}
+})();
+</script>
+</body>
+</html>
