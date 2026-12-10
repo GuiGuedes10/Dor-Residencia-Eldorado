@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Dør",
-  "description": "Controle flutuante acessível: fale o que procura e escolha entre até 4 links. Um halo de cor (vermelho→âmbar→azul) guia o mouse até o alvo certo.",
-  "version": "1.1.0",
+  "description": "Assistente de acessibilidade on-device (6 fases): ampliar texto, modo escuro e alto contraste, fonte legível, resumir e ler a página em voz alta, guiar formulários e achar links por voz com um halo que guia o mouse. Preferências salvas; nada é enviado sem você.",
+  "version": "3.0.0",
   "permissions": ["storage", "offscreen"],
   "background": { "service_worker": "background.js" },
   "content_security_policy": {
