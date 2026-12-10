@@ -1,8 +1,18 @@
-# Extensão Dør — navegação por voz acessível
+# Extensão Dør — assistente de acessibilidade (v3)
 
-Controle flutuante que lê a página, entende o que você procura e **guia o mouse** até o link
-certo. Roda inteiramente no navegador (Manifest V3), **sem servidor** e pedindo apenas a
-permissão `storage`.
+Painel flutuante **minimalista** que roda em qualquer página (Manifest V3), **sem servidor**,
+pedindo apenas a permissão `storage`. A v3 cobre as **6 fases** da jornada de acessibilidade do
+projeto, com rótulos honestos (🟢 roda no navegador · 🟠 planejado, back-end):
+
+- **Localização** — fale ou digite o que procura → até 4 links → **halo** guia o mouse.
+- **Acesso** — ampliar texto, modo escuro, alto contraste.
+- **Percepção** — fonte legível, mais espaçamento, reduzir ruído visual (cookies/pop-ups).
+- **Conteúdo** — resumir a página, ler em voz alta (TTS), perguntar (🟠 RAG).
+- **Execução** — guia passo a passo nos formulários.
+- **Autonomia** — perfis rápidos e preferências salvas em `chrome.storage` (voltam ao recarregar).
+
+Os efeitos de Acesso/Percepção são aplicados à **página hospedeira**; o painel (Shadow DOM) fica
+fora do `body`, então nunca é afetado por eles. O Dør **indica e orienta** — você decide e clica.
 
 ## Instalar (modo desenvolvedor)
 
@@ -13,12 +23,16 @@ permissão `storage`.
 
 ## Usar
 
-- Clique no **🎤** (canto inferior direito) ou pressione **Alt+V**.
-- **Fale** ou **digite** o que procura (ex.: *"quero me inscrever no vestibular"*).
-- Escolha uma das **até 4 opções** (mouse, toque ou teclas **1–4**).
-- Siga o **halo** com o mouse até o alvo:
-  🔴 vermelho = longe/errado · 🟠 âmbar = quase · 🔵 azul = no alvo/certo.
-  O halo **encolhe** ao chegar perto. **Enter** abre · **Esc** cancela.
+Clique no **🎤** (canto inferior direito) ou **Alt+V** para abrir o painel.
+
+- **Localização:** fale ou **digite** o que procura (ex.: *"quero me inscrever no vestibular"*),
+  escolha uma das **até 4 opções** (teclas **1–4**) e siga o **halo** até o alvo —
+  🔴 longe · 🟠 quase · 🔵 no alvo (encolhe ao chegar). **Enter** abre · **Esc** cancela.
+- **Acesso / Percepção:** ajuste o **tamanho do texto** e ligue **Escuro, Contraste, Fonte,
+  Espaço, Menos ruído** ou **Destacar** — aplicados à página na hora.
+- **Conteúdo:** **Resumir**, **Ler** em voz alta, ou **Perguntar** (🟠 back-end).
+- **Execução:** **Guiar** percorre os campos do formulário passo a passo.
+- **ⓘ:** perfis rápidos, velocidade da leitura e **Restaurar / Esquecer** preferências.
 
 > A extensão **indica e orienta** — ela nunca clica nem envia nada por você.
 
